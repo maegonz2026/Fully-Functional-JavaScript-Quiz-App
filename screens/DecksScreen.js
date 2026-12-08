@@ -59,23 +59,46 @@ const decks = [
 export default function DecksScreen({ navigation }) {
   const [progress, setProgress] = useState({});
 
+  
   useFocusEffect(
     useCallback(() => {
       let active = true;
 
       async function loadProgress() {
-        const saved = await getStoredData(
-          FLASHCARD_PROGRESS_KEY,
-          {}
-        );
+        try {
+          const saved = await getStoredData(
+            FLASHCARD_PROGRESS_KEY,
+            {}
+          );
 
-        if (active) {
-          setProgress(saved || {});
+          // Make sure the saved progress is a valid object.
+          const savedProgress =
+            saved &&
+            typeof saved === "object" &&
+            !Array.isArray(saved)
+              ? saved
+              : {};
+
+          // Update progress only if the screen is still active.
+          if (active) {
+            setProgress(savedProgress);
+          }
+        } catch (error) {
+          console.error(
+            "Error loading deck progress:",
+            error
+          );
+
+          // Use empty progress if AsyncStorage fails.
+          if (active) {
+            setProgress({});
+          }
         }
       }
 
       loadProgress();
 
+      // Prevent state updates after leaving the screen.
       return () => {
         active = false;
       };

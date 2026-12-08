@@ -1,4 +1,3 @@
-
 import React, {
   useEffect,
   useMemo,
@@ -44,6 +43,7 @@ export default function FlashcardScreen({ route }) {
   const [flipped, setFlipped] = useState(false);
   const [progress, setProgress] = useState({});
   const [loading, setLoading] = useState(true);
+  const [savingError, setSavingError] = useState(false);
 
   const progressRef = useRef({});
 
@@ -126,7 +126,7 @@ export default function FlashcardScreen({ route }) {
   }, [deck.id, deckQuestions]);
 
   // SAVE PROGRESS
-  function saveDeckProgress(changes = {}) {
+  async function saveDeckProgress(changes = {}) {
     const currentProgress =
       progressRef.current[deck.id] || {
         mastered: [],
@@ -144,15 +144,25 @@ export default function FlashcardScreen({ route }) {
       [deck.id]: updatedDeck,
     };
 
+    // Update the local state immediately.
     progressRef.current = updatedProgress;
     setProgress(updatedProgress);
 
-    saveStoredData(
-      FLASHCARD_PROGRESS_KEY,
-      updatedProgress
-    ).catch((error) => {
-      console.log("Error saving flashcard progress:", error);
-    });
+    try {
+      setSavingError(false);
+
+      await saveStoredData(
+        FLASHCARD_PROGRESS_KEY,
+        updatedProgress
+      );
+    } catch (error) {
+      console.error(
+        "Error saving flashcard progress:",
+        error
+      );
+
+      setSavingError(true);
+    }
   }
 
   const card = cards[index];
@@ -265,6 +275,15 @@ export default function FlashcardScreen({ route }) {
         <Text style={styles.counter}>
           Card {index + 1} of {cards.length}
         </Text>
+
+        {/* SAVE ERROR MESSAGE */}
+        {savingError && (
+          <View style={styles.saveErrorContainer}>
+            <Text style={styles.saveErrorText}>
+              Unable to save progress. Your changes may not be saved.
+            </Text>
+          </View>
+        )}
 
         {/* MASTERY PROGRESS */}
         <View style={styles.progressContainer}>
@@ -440,6 +459,22 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#64748B",
     marginTop: 5,
+  },
+  
+  saveErrorContainer: {
+    backgroundColor: "#FEE2E2",
+    borderColor: "#FCA5A5",
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 18,
+  },
+
+  saveErrorText: {
+    color: "#B91C1C",
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "center",
   },
 
   progressContainer: {

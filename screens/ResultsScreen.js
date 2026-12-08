@@ -67,96 +67,182 @@ export default function ResultsScreen({ navigation, route }) {
   }
 
   // Save quiz history, level progress, and any newly earned rewards.
+  
+  // Save quiz history, level progress, and any newly earned rewards.
   useEffect(() => {
     async function saveQuizResult() {
-      try {
-        const result = resultRef.current;
+      const result = resultRef.current;
 
-        // Save quiz history without duplicating this result.
-        const previousResults = await getStoredData(STORAGE_KEYS.QUIZ_HISTORY, []);
-        const quizHistory = Array.isArray(previousResults) ? previousResults : [];
+      // 1. Save quiz history independently.
+      try {
+        const previousResults = await getStoredData(
+          STORAGE_KEYS.QUIZ_HISTORY,
+          []
+        );
+
+        const quizHistory = Array.isArray(previousResults)
+          ? previousResults
+          : [];
 
         if (!quizHistory.some((item) => item.id === result.id)) {
-          await saveStoredData(STORAGE_KEYS.QUIZ_HISTORY, [...quizHistory, result]);
+          await saveStoredData(
+            STORAGE_KEYS.QUIZ_HISTORY,
+            [...quizHistory, result]
+          );
         }
+      } catch (error) {
+        console.error("Error saving quiz history:", error);
+      }
 
-        // Record passed levels.
+      // 2. Save completed level progress independently.
+      try {
         if (isLevelQuiz && passed) {
-          const previousProgress = await getStoredData(LEVEL_PROGRESS_KEY, {});
-          const progress = previousProgress && typeof previousProgress === "object" && !Array.isArray(previousProgress)
-            ? previousProgress
-            : {};
+          const previousProgress = await getStoredData(
+            LEVEL_PROGRESS_KEY,
+            {}
+          );
 
-          const completedLevels = [...new Set(
-            (Array.isArray(progress.completedLevels) ? progress.completedLevels : [])
-              .map(Number)
-              .filter((item) => Number.isInteger(item) && item >= 1 && item <= 50)
-          )];
+          const progress =
+            previousProgress &&
+            typeof previousProgress === "object" &&
+            !Array.isArray(previousProgress)
+              ? previousProgress
+              : {};
+
+          const completedLevels = [
+            ...new Set(
+              (
+                Array.isArray(progress.completedLevels)
+                  ? progress.completedLevels
+                  : []
+              )
+                .map(Number)
+                .filter(
+                  (item) =>
+                    Number.isInteger(item) &&
+                    item >= 1 &&
+                    item <= 50
+                )
+            ),
+          ];
 
           if (!completedLevels.includes(levelNumber)) {
             completedLevels.push(levelNumber);
             completedLevels.sort((a, b) => a - b);
-            await saveStoredData(LEVEL_PROGRESS_KEY, { ...progress, completedLevels });
+
+            await saveStoredData(LEVEL_PROGRESS_KEY, {
+              ...progress,
+              completedLevels,
+            });
           }
         }
-
-        // Only a perfect level contributes to reward progress.
-        if (!isLevelQuiz || percentage !== 100 || total === 0) return;
-
-        const stored = await getStoredData(REWARD_STORAGE_KEY, DEFAULT_REWARD_DATA);
-        const current = {
-          ...DEFAULT_REWARD_DATA,
-          ...(stored || {}),
-          inventory: {
-            hint: Math.max(0, Number(stored?.inventory?.hint) || 0),
-            remove: Math.max(0, Number(stored?.inventory?.remove) || 0),
-          },
-        };
-
-        // Keep each perfect level unique.
-        const perfectLevels = [...new Set(
-          (Array.isArray(current.perfectLevels) ? current.perfectLevels : [])
-            .map(Number)
-            .filter((item) => Number.isInteger(item) && item >= 1 && item <= 50)
-        )];
-
-        if (!perfectLevels.includes(levelNumber)) {
-          perfectLevels.push(levelNumber);
-          perfectLevels.sort((a, b) => a - b);
-        }
-
-        // Every two different perfect levels grant one random reward.
-        const earnedPairs = Math.floor(perfectLevels.length / 2);
-        const rewardsGranted = Math.max(0, Number(current.rewardsGranted) || 0);
-        const newRewardsCount = Math.max(0, earnedPairs - rewardsGranted);
-        const inventory = { ...current.inventory };
-        const newRewards = [];
-
-        for (let i = 0; i < newRewardsCount; i++) {
-          const type = Math.random() < 0.5 ? "hint" : "remove";
-          inventory[type]++;
-          newRewards.push(type);
-        }
-
-        const updatedData = {
-          perfectLevels,
-          rewardsGranted: rewardsGranted + newRewardsCount,
-          inventory,
-          rewardHistory: [
-            ...(Array.isArray(current.rewardHistory) ? current.rewardHistory : []),
-            ...newRewards.map((type) => ({
-              type,
-              earnedAt: new Date().toISOString(),
-            })),
-          ],
-        };
-
-        await saveStoredData(REWARD_STORAGE_KEY, updatedData);
-        setRewardData(updatedData);
-
-        if (newRewards.length) setRewardPopup(newRewards);
       } catch (error) {
-        console.error("Error saving quiz result:", error);
+        console.error("Error saving level progress:", error);
+      }
+
+      // 3. Save perfect-level rewards independently.
+      try {
+        if (isLevelQuiz && percentage === 100 && total > 0) {
+          const stored = await getStoredData(
+            REWARD_STORAGE_KEY,
+            DEFAULT_REWARD_DATA
+          );
+
+          const validStored =
+            stored &&
+            typeof stored === "object" &&
+            !Array.isArray(stored)
+              ? stored
+              : {};
+
+          const current = {
+            ...DEFAULT_REWARD_DATA,
+            ...validStored,
+            inventory: {
+              hint: Math.max(
+                0,
+                Number(validStored.inventory?.hint) || 0
+              ),
+              remove: Math.max(
+                0,
+                Number(validStored.inventory?.remove) || 0
+              ),
+            },
+          };
+
+          // Keep each perfect level unique.
+          const perfectLevels = [
+            ...new Set(
+              (
+                Array.isArray(current.perfectLevels)
+                  ? current.perfectLevels
+                  : []
+              )
+                .map(Number)
+                .filter(
+                  (item) =>
+                    Number.isInteger(item) &&
+                    item >= 1 &&
+                    item <= 50
+                )
+            ),
+          ];
+
+          if (!perfectLevels.includes(levelNumber)) {
+            perfectLevels.push(levelNumber);
+            perfectLevels.sort((a, b) => a - b);
+          }
+
+          // Every two different perfect levels grant one random reward.
+          const earnedPairs = Math.floor(perfectLevels.length / 2);
+
+          const rewardsGranted = Math.max(
+            0,
+            Number(current.rewardsGranted) || 0
+          );
+
+          const newRewardsCount = Math.max(
+            0,
+            earnedPairs - rewardsGranted
+          );
+
+          const inventory = { ...current.inventory };
+          const newRewards = [];
+
+          for (let i = 0; i < newRewardsCount; i++) {
+            const type = Math.random() < 0.5 ? "hint" : "remove";
+
+            inventory[type]++;
+            newRewards.push(type);
+          }
+
+          const updatedData = {
+            perfectLevels,
+            rewardsGranted: rewardsGranted + newRewardsCount,
+            inventory,
+            rewardHistory: [
+              ...(
+                Array.isArray(current.rewardHistory)
+                  ? current.rewardHistory
+                  : []
+              ),
+              ...newRewards.map((type) => ({
+                type,
+                earnedAt: new Date().toISOString(),
+              })),
+            ],
+          };
+
+          await saveStoredData(REWARD_STORAGE_KEY, updatedData);
+
+          setRewardData(updatedData);
+
+          if (newRewards.length > 0) {
+            setRewardPopup(newRewards);
+          }
+        }
+      } catch (error) {
+        console.error("Error saving perfect-level rewards:", error);
       } finally {
         setSaving(false);
       }

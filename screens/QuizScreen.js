@@ -58,19 +58,54 @@ export default function QuizScreen({ navigation, route }) {
       setRemovedOptions([]);
       setHintVisible(false);
       setInventoryLoaded(false);
+      setInventory(DEFAULT_INVENTORY);
 
-      const storedRewards = await getStoredData(REWARD_STORAGE_KEY, {});
-      const savedInventory = storedRewards?.inventory || DEFAULT_INVENTORY;
+      try {
+        const storedRewards = await getStoredData(
+          REWARD_STORAGE_KEY,
+          {}
+        );
 
-      if (mounted) {
-        setInventory({
-          hint: Math.max(0, Number(savedInventory.hint) || 0),
-          remove: Math.max(0, Number(savedInventory.remove) || 0),
-        });
-        setInventoryLoaded(true);
+        // Validate the stored rewards object.
+        const savedInventory =
+          storedRewards &&
+          typeof storedRewards === "object" &&
+          !Array.isArray(storedRewards) &&
+          storedRewards.inventory &&
+          typeof storedRewards.inventory === "object" &&
+          !Array.isArray(storedRewards.inventory)
+            ? storedRewards.inventory
+            : DEFAULT_INVENTORY;
+
+        if (mounted) {
+          setInventory({
+            hint: Math.max(
+              0,
+              Number(savedInventory.hint) || 0
+            ),
+            remove: Math.max(
+              0,
+              Number(savedInventory.remove) || 0
+            ),
+          });
+        }
+      } catch (error) {
+        console.error(
+          "Error loading quiz rewards:",
+          error
+        );
+
+        // Continue with default inventory if storage fails.
+        if (mounted) {
+          setInventory(DEFAULT_INVENTORY);
+        }
+      } finally {
+        // Always finish initialization if the screen is still mounted.
+        if (mounted) {
+          setInventoryLoaded(true);
+          startQuiz(level, difficulty);
+        }
       }
-
-      startQuiz(level, difficulty);
     }
 
     initializeQuiz();

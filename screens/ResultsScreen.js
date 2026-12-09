@@ -1,10 +1,17 @@
-
 import React, { useEffect, useRef, useState } from "react";
+
 import {
-  View, Text, StyleSheet, Pressable, ScrollView,
-  Modal, StatusBar,
+  View, 
+  Text, 
+  StyleSheet, 
+  Pressable, 
+  ScrollView,
+  Modal, 
+  StatusBar,
 } from "react-native";
+
 import { SafeAreaView } from "react-native-safe-area-context";
+
 import {
   getStoredData, saveStoredData, STORAGE_KEYS,
 } from "../utils/storage";
@@ -65,8 +72,6 @@ export default function ResultsScreen({ navigation, route }) {
       passed,
     };
   }
-
-  // Save quiz history, level progress, and any newly earned rewards.
   
   // Save quiz history, level progress, and any newly earned rewards.
   useEffect(() => {

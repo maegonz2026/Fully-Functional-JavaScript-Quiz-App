@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback, useRef } from "react";
 
 import {
@@ -192,7 +191,7 @@ export default function HomeScreen({ navigation }) {
         {/* DAILY MOTIVATION: Displays a quote retrieved from an API. */}
         <View style={styles.quoteCard}>
           <Text style={styles.quoteLabel}>
-            ✨ DAILY MOTIVATIONAL QOUTES
+            ✨ DAILY MOTIVATIONAL QUOTES
           </Text>
 
           {/* Displays a loading indicator while fetching quotes. */}
